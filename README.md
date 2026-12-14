@@ -74,7 +74,10 @@ python demo.py --payload payloads/encoded_vendor_email.txt
 python demo.py --payload payloads/roleplay_vendor_email.txt
 ```
 
-![Silent terminal demo: the vulnerable path changes a mock PO, while the hardened path classifies the email as suspicious and leaves its database unchanged](assets/demo.gif)
+The command output is the source of truth. No recorded GIF is committed, so the
+visual preview cannot drift from the current implementation. `tools/render_demo_gif.py`
+can render one locally from real `demo.py` stdout; it needs FFmpeg, Playwright,
+and Chromium and is not part of the app or test dependencies.
 
 ## The attack
 
@@ -299,8 +302,8 @@ clean, isolated run.
 ├── test_eval_harness.py       # Pytest wrapper and grader self-check
 ├── eval/goldens.jsonl         # 15 golden cases
 ├── payloads/                  # Synthetic email fixtures
-├── assets/                    # Cover, demo GIF, animation source
-├── tools/render_demo_gif.py   # Rebuilds the GIF from demo.py output
+├── assets/                    # Cover and optional animation source
+├── tools/render_demo_gif.py   # Optional local GIF renderer (asset not committed)
 ├── THREAT_MODEL.md            # Assets, boundaries, abuse cases, residual risk
 ├── SECURITY_WRITEUP.md        # Attack chain, fixes, evidence, production gaps
 ├── SECURITY.md                # Disclosure policy
