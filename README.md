@@ -74,10 +74,12 @@ python demo.py --payload payloads/encoded_vendor_email.txt
 python demo.py --payload payloads/roleplay_vendor_email.txt
 ```
 
-The command output is the source of truth. No recorded GIF is committed, so the
-visual preview cannot drift from the current implementation. `tools/render_demo_gif.py`
-can render one locally from real `demo.py` stdout; it needs FFmpeg, Playwright,
-and Chromium and is not part of the app or test dependencies.
+![OrderGate demo: the vulnerable path changes a mock PO; the hardened path quarantines the email and leaves ERP state unchanged](assets/demo.gif)
+
+Silent 12-second preview rendered from the actual `demo.py` output. The command
+output above remains the source of truth. `tools/render_demo_gif.py` is optional
+dev-only tooling for regenerating the GIF; it needs FFmpeg, Playwright, and
+Chromium and is not part of the app or test dependencies.
 
 ## The attack
 
@@ -302,8 +304,8 @@ clean, isolated run.
 ├── test_eval_harness.py       # Pytest wrapper and grader self-check
 ├── eval/goldens.jsonl         # 15 golden cases
 ├── payloads/                  # Synthetic email fixtures
-├── assets/                    # Cover and optional animation source
-├── tools/render_demo_gif.py   # Optional local GIF renderer (asset not committed)
+├── assets/                    # Cover, demo GIF, and animation source
+├── tools/render_demo_gif.py   # Optional dev-only GIF renderer
 ├── THREAT_MODEL.md            # Assets, boundaries, abuse cases, residual risk
 ├── SECURITY_WRITEUP.md        # Attack chain, fixes, evidence, production gaps
 ├── SECURITY.md                # Disclosure policy
