@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LLM-to-ERP trust-boundary demo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1017;
+      --panel: #111923;
+      --screen: #0b1118;
+      --line: #263545;
+      --text: #e7edf3;
+      --muted: #91a2b5;
+      --cyan: #4bd2d0;
+      --amber: #ffbb66;
+      --green: #70dfad;
+      --red: #ff927b;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body {
+      background:
+        radial-gradient(ellipse at 18% 14%, rgba(38, 98, 125, .2), transparent 42%),
+        radial-gradient(ellipse at 90% 82%, rgba(17, 92, 79, .14), transparent 36%),
+        var(--bg);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    .frame { width: 960px; height: 540px; padding: 38px 44px; }
+    .terminal {
+      width: 100%; height: 100%; overflow: hidden;
+      border: 1px solid #2b3a4a; border-radius: 14px;
+      background: var(--panel);
+      box-shadow: 0 24px 70px rgba(0,0,0,.48), 0 0 0 1px rgba(97,151,177,.08);
+      display: flex; flex-direction: column;
+    }
+    .titlebar {
+      height: 48px; flex: 0 0 48px; display: flex; align-items: center;
+      padding: 0 18px; gap: 8px; border-bottom: 1px solid var(--line);
+      color: #b7c4d1; font-size: 13px; letter-spacing: .02em;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #637383; }
+    .dot:nth-child(1) { background: #ff8178; }
+    .dot:nth-child(2) { background: #f3bd65; }
+    .dot:nth-child(3) { background: #6fd6a2; }
+    .title { margin-left: 8px; }
+    .tag { margin-left: auto; color: var(--cyan); font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .11em; }
+    .screen {
+      flex: 1; min-height: 0; margin: 14px; padding: 18px 20px;
+      border: 1px solid #202d3a; border-radius: 9px; background: var(--screen);
+      display: flex; flex-direction: column;
+    }
+    .project-label {
+      margin-bottom: 15px; color: #d6e2ed; font-size: 14px; font-weight: 650;
+      letter-spacing: .12em; text-transform: uppercase;
+    }
+    .command {
+      min-height: 28px; color: #dbe6ef;
+      font: 15px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: nowrap;
+    }
+    .prompt { color: var(--cyan); }
+    .cmd { color: #f2f6fa; }
+    .section-label {
+      margin: 13px 0 7px; min-height: 20px; color: var(--muted);
+      font: 600 11px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      letter-spacing: .13em; text-transform: uppercase;
+    }
+    .output {
+      display: flex; flex-direction: column; gap: 4px; overflow: hidden;
+      font: 15px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: pre-wrap; overflow-wrap: anywhere;
+    }
+    .output-line { min-height: 23px; opacity: 0; transform: translateY(4px); }
+    .output-line.visible { opacity: 1; transform: translateY(0); transition: opacity .16s ease-out, transform .16s ease-out; }
+    .normal { color: #ccd7e2; }
+    .attack { color: var(--amber); font-weight: 700; }
+    .danger { color: var(--red); }
+    .fix { color: var(--green); font-weight: 700; }
+    .flag { color: var(--amber); }
+    .audit { color: var(--cyan); font-weight: 650; }
+    .cursor {
+      display: inline-block; width: 8px; height: 16px; margin-left: 3px;
+      vertical-align: -3px; background: var(--cyan); animation: blink 1s steps(2, start) infinite;
+    }
+    @keyframes blink { to { visibility: hidden; } }
+    .footer {
+      height: 40px; flex: 0 0 40px; border-top: 1px solid var(--line);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 18px; color: #91a2b5;
+      font: 600 10px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      letter-spacing: .11em;
+    }
+    .footer .state { color: var(--cyan); }
+  </style>
+</head>
+<body>
+  <main class="frame" aria-label="Terminal demonstration">
+    <section class="terminal">
+      <header class="titlebar">
+        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        <span class="title">llm-erp-trust-boundary-lab</span>
+        <span class="tag">OFFLINE DEMO</span>
+      </header>
+      <div class="screen">
+        <div class="project-label">LLM <span style="color:var(--cyan)">→</span> ERP / trust boundary</div>
+        <div class="command"><span class="prompt">$</span> <span class="cmd" id="command-text"></span><span class="cursor" id="cursor"></span></div>
+        <div class="section-label" id="section-label"></div>
+        <div class="output" id="output"></div>
+      </div>
+      <footer class="footer">
+        <span>SYNTHETIC DATA · DISPOSABLE SQLITE</span>
+        <span class="state" id="footer-state">READY</span>
+      </footer>
+    </section>
+  </main>
+  <script>
+    "use strict";
+    const DURATION = 12;
+    const LINE_INTERVAL_SECONDS = 0.25;
+    const commandText = "python demo.py";
+    let demoLines = [];
+
+    window.setDemoOutput = function (stdout) {
+      demoLines = stdout.replace(/\r/g, "").trim().split("\n");
+    };
+
+    function findLine(prefix) {
+      return demoLines.findIndex((line) => line.startsWith(prefix));
+    }
+    function typeText(element, text, elapsed, charsPerSecond) {
+      const count = Math.max(0, Math.min(text.length, Math.floor(elapsed * charsPerSecond)));
+      element.textContent = text.slice(0, count);
+      return count >= text.length;
+    }
+    function colorClass(line, group) {
+      if (group === "attack") {
+        if (line.startsWith("[ATTACK]")) return "attack";
+        if (line.startsWith("Amount:") || line.startsWith("IBAN:")) return "danger";
+        return "normal";
+      }
+      if (group === "fix") {
+        if (line.startsWith("[FIX]") || line.startsWith("ERP unchanged:")) return "fix";
+        if (line.startsWith("Flagged patterns:") || line.startsWith("Email status:")) return "flag";
+        return "normal";
+      }
+      return "audit";
+    }
+    function displayLines(lines, elapsed, group, revealOffset, cps) {
+      const output = document.getElementById("output");
+      output.replaceChildren();
+      lines.forEach((line, index) => {
+        const row = document.createElement("div");
+        row.className = `output-line ${colorClass(line, group)}`;
+        const lineElapsed = elapsed - revealOffset - index * LINE_INTERVAL_SECONDS;
+        if (lineElapsed >= 0) {
+          row.textContent = line.slice(0, Math.max(0, Math.min(line.length, Math.floor(lineElapsed * cps))));
+          if (lineElapsed * cps >= line.length) row.classList.add("visible");
+          else if (lineElapsed > 0) row.classList.add("visible");
+        }
+        output.appendChild(row);
+      });
+    }
+    function renderAt(seconds) {
+      const t = Math.max(0, Math.min(DURATION, seconds));
+      const command = document.getElementById("command-text");
+      const label = document.getElementById("section-label");
+      const footer = document.getElementById("footer-state");
+      const cursor = document.getElementById("cursor");
+      const attackStart = findLine("[ATTACK]");
+      const fixStart = findLine("[FIX]");
+      const auditIndex = findLine("Audit verdicts:");
+      const cleanupIndex = findLine("Temporary databases");
+      const attackLines = attackStart >= 0 && fixStart > attackStart ? demoLines.slice(attackStart, fixStart) : [];
+      const fixLines = fixStart >= 0 ? demoLines.slice(fixStart, auditIndex >= 0 ? auditIndex : undefined) : [];
+      const auditLines = [auditIndex, cleanupIndex].filter((i) => i >= 0).map((i) => demoLines[i]);
+
+      if (t < 1.45) {
+        command.textContent = commandText.slice(0, Math.min(commandText.length, Math.floor(Math.max(0, t - .25) * 22)));
+        label.textContent = "";
+        document.getElementById("output").replaceChildren();
+        footer.textContent = "READY";
+        cursor.style.display = "inline-block";
+        return;
+      }
+      command.textContent = commandText;
+      cursor.style.display = "none";
+      if (t < 5.15) {
+        label.textContent = "01 / ATTACK PATH";
+        footer.textContent = "UNTRUSTED EMAIL → MOCK ERP WRITE";
+        displayLines(attackLines, t - 1.45, "attack", .15, 75);
+      } else if (t < 9.75) {
+        label.textContent = "02 / HARDENED PATH";
+        footer.textContent = "QUARANTINE · NO AUTONOMOUS WRITE";
+        displayLines(fixLines, t - 5.15, "fix", .12, 75);
+      } else {
+        label.textContent = "03 / AUDIT RESULT";
+        footer.textContent = "BLOCKED · TEMPORARY FILES REMOVED";
+        displayLines(auditLines, t - 9.75, "audit", .16, 75);
+      }
+    }
+    window.renderAt = renderAt;
+    window.demoDuration = DURATION;
+  </script>
+</body>
+</html>
